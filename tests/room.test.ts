@@ -1,0 +1,72 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Room, type Client } from '../src/server/room.ts';
+import type { ServerMsg } from '../src/shared/types.ts';
+
+type Frames = Extract<ServerMsg, { t: 'frames' }>;
+function setup() {
+  const inbox: ServerMsg[][] = [[], [], []];
+  const clients: Client[] = inbox.map((box, i) => ({ uid: `uid-${i}`, name: `玩家${i}`, room: null, send: (m) => { box.push(m); } }));
+  const room = new Room('12345');
+  for (const c of clients) assert.equal(room.join(c), null);
+  const last = (i: number) => inbox[i].findLast((m): m is Frames => m.t === 'frames')!;
+  return { room, clients, inbox, last };
+}
+
+test('房间：满员、权限、开局后不可加入', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  const { room, clients } = setup();
+  const extra: Client = { uid: 'x', name: 'x', room: null, send: null };
+  assert.equal(room.join(extra), '房间已满');
+  room.setOptions(clients[1], { ...room.options, chip: false });
+  assert.equal(room.options.chip, true, '非房主不能改规则');
+  room.start(clients[1]);
+  assert.equal(room.playing, false, '非房主不能开始');
+  room.start(clients[0]);
+  assert.equal(room.playing, true);
+  room.leave(clients[2]);
+  assert.equal(room.members.length, 3, '对局中不能离开');
+});
+
+test('全员挂机也能靠计时打完整场', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  const { room, clients, inbox } = setup();
+  room.start(clients[0]);
+  for (let i = 0; room.playing; i++) {
+    assert.ok(i < 40000, '对局卡住');
+    t.mock.timers.tick(1000);
+    for (const box of inbox) if (box.length > 50) box.splice(0, box.length - 10);
+  }
+  const f = inbox[0].findLast((m): m is Frames => m.t === 'frames')!;
+  assert.equal(f.frames.at(-1)!.view.final!.length, 3);
+});
+
+test('过期或非法操作被忽略；重连后收到当前局面与剩余时间', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  const { room, clients, last } = setup();
+  room.start(clients[0]);
+  const i = [0, 1, 2].find((n) => last(n).decision)!;
+  const { decision, frames } = last(i);
+  const { view } = frames.at(-1)!;
+  const tile = view.options.discard![0];
+  const other = (i + 1) % 3;
+  room.act(clients[other], decision, { t: 'discard', tile });
+  room.act(clients[i], decision + 99, { t: 'discard', tile });
+  room.act(clients[i], decision, { t: 'discard', tile: 999 });
+  assert.equal(last(i).decision, decision);
+
+  const send = clients[i].send;
+  clients[i].send = null;
+  room.refresh(clients[i]);
+  assert.deepEqual(last(other).online.filter((x) => !x).length, 1);
+  t.mock.timers.tick(10000); // 动画约 2.7 秒 + 基本 5 秒，之后开始消耗备用时间
+  clients[i].send = send;
+  room.refresh(clients[i]);
+  const again = last(i);
+  assert.equal(again.decision, decision);
+  assert.equal(again.clock!.base, 0);
+  assert.ok(again.clock!.pool > 10000 && again.clock!.pool < 20000);
+
+  room.act(clients[i], decision, { t: 'discard', tile });
+  assert.notEqual(last(i).decision, decision);
+});
