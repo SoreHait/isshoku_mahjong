@@ -18,7 +18,9 @@ function hero(suit: RoomOptions['suit']): HTMLElement {
 const body = h('div', { class: 'body' });
 let heroSuit: RoomOptions['suit'] = 'alt';
 let heroEl = hero(heroSuit);
-document.getElementById('lobby')!.append(heroEl, body);
+// AGPL：须向网站使用者提供源码，修改后架站请换成自己的仓库地址
+const source = h('a', { href: 'https://github.com/SoreHait/isshoku_mahjong', target: '_blank', rel: 'noopener' }, '源代码');
+document.getElementById('lobby')!.append(heroEl, body, h('footer', {}, source, ' · AGPL-3.0'));
 
 function setHero(suit: RoomOptions['suit']): void {
   if (suit === heroSuit) return;
