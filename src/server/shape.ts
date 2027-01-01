@@ -1,5 +1,5 @@
 // 牌形分析：拆面子、听牌
-import { KINDS, M1, M9, S1, S9, EAST, CHUN, HATSU, FLOWER, copies, countKinds, isSuit } from '../shared/tiles.ts';
+import { KINDS, M1, M9, S1, S9, EAST, CHUN, HATSU, FLOWER, countKinds, isSuit } from '../shared/tiles.ts';
 import type { Meld } from '../shared/types.ts';
 
 export interface Group { type: 'run' | 'tri'; kind: number }
@@ -55,18 +55,16 @@ export const isKokushi13 = (c: readonly number[]) => c.every((n, k) => n === KOK
 
 export const isNormalWin = (c: readonly number[]) => isChiitoi(c) || isKokushi(c) || decompose(c).length > 0;
 
-export function ownCounts(closed: readonly number[], melds: readonly Meld[]): number[] {
+function ownCounts(closed: readonly number[], melds: readonly Meld[]): number[] {
   return countKinds([...closed, ...melds.flatMap((m) => m.tiles)]);
 }
 
-/** 一般听牌形状的听牌。自己已用尽的牌不算听；花尚未拔出时牌数不足，不成听牌。 */
-export function waits(closed: readonly number[], melds: readonly Meld[]): number[] {
+/** 一般听牌形状的听牌。只看牌形是否成立，听 0 张（已被自己用尽）也算；花尚未拔出时牌数不足，不成听牌。 */
+export function waits(closed: readonly number[]): number[] {
   const c = countKinds(closed);
   if (c[FLOWER]) return [];
-  const own = ownCounts(closed, melds);
   const result: number[] = [];
   for (let k = 0; k < KINDS; k++) {
-    if (own[k] >= copies(k)) continue;
     c[k]++;
     if (isNormalWin(c)) result.push(k);
     c[k]--;

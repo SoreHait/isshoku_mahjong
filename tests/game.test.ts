@@ -401,3 +401,58 @@ test('立直后不允许造成八星阵振听的杠', () => {
   assert.equal(mk('5s').ankan, undefined);
   assert.deepEqual(mk('P').ankan, kinds('5s'));
 });
+
+test('立直后摸到和牌张：可用它开杠，但不能打出', () => {
+  const mk = (hand: string, rinshan: string) => {
+    const { g } = game(rig({ hands: [hand, '19m 113s ESWNPFCC', '1111s 3333s SSS 99s'], draws: 'E 1m 1s 5s', rinshan }));
+    g.act(0, { t: 'ankan', kind: kinds('5s')[0] });
+    cut(g, 0, 'N', 'riichi'); passAll(g); cut(g, 1, '1m'); passAll(g); cut(g, 2, '1s'); passAll(g);
+    return g;
+  };
+  // 暗杠 5s，46s 听 5s
+  const a = mk('5555s 46s 789s 99m EE', 'N5s');
+  assert.deepEqual(opt(a, 0), { tsumo: true, kakan: [0] });
+  assert.equal(a.act(0, { t: 'discard', tile: a.players[0].drawn! }), false);
+  a.act(0, { t: 'kakan', meld: 0 });
+  assert.ok(opt(a, 0).tsumo);
+  a.act(0, { t: 'tsumo' });
+  assert.ok(yaku(a).some((y) => y.startsWith('岭上')));
+  // 摸到的是第 8 张 5s：杠后听 0 张，但听牌形状不变，仍可加杠。555s 46s 99m 还听 9m，暗杠会失去它，故不可
+  const b = mk('5555555s 46s 99m EE', 'N2s');
+  assert.deepEqual(opt(b, 0), { tsumo: true, kakan: [0] });
+  b.act(0, { t: 'kakan', meld: 0 });
+  assert.deepEqual(opt(b, 0), { discard: [b.players[0].drawn] });
+  const riichi = (hand: string) => {
+    const { g } = game(rig({ hands: [hand, '19m 113s SSNPFFCC', '1111s 3333s SS 999s'], draws: 'N 1m 1s 5s', rinshan: '2s' }));
+    cut(g, 0, 'N', 'riichi'); passAll(g); cut(g, 1, '1m'); passAll(g); cut(g, 2, '1s'); passAll(g);
+    return g;
+  };
+  // 暗杠：单骑 5s，第 5 张与第 8 张都不改变听牌形状
+  for (const hand of ['5555s 678s EEE WWW', '5555555s EEE WWW']) {
+    const c = riichi(hand);
+    assert.deepEqual(opt(c, 0), { tsumo: true, ankan: kinds('5s') }, hand);
+    c.act(0, { t: 'ankan', kind: kinds('5s')[0] });
+    assert.deepEqual(opt(c, 0), { discard: [c.players[0].drawn] }, hand);
+  }
+  // 555s 67s 听 5s8s：暗杠会改变听牌形状，只能和
+  assert.deepEqual(opt(riichi('555s 67s EEE WWW 99m'), 0), { tsumo: true });
+});
+
+test('听 0 张也是听牌', () => {
+  // 7 张 5s 单骑 5s，立直后暗杠第 8 张；流局时收罚符，亲家连庄
+  const { g } = game(rig({ hands: ['5555555s EEE WWW', '19m 113s SSNPFFCC', '112244899s SPFC'], draws: 'N 1m 1s 5s', rinshan: '2s' }));
+  cut(g, 0, 'N', 'riichi'); passAll(g); cut(g, 1, '1m'); passAll(g); cut(g, 2, '1s'); passAll(g);
+  g.act(0, { t: 'ankan', kind: kinds('5s')[0] });
+  assert.deepEqual(g.view(0).tenpai, { waits: kinds('5s'), star: [], furiten: false });
+  while (g.phase !== 'result') {
+    passAll(g);
+    if (g.phase === 'turn') assert.ok(g.act(g.turn, { t: 'discard', tile: g.players[g.turn].drawn! }));
+  }
+  assert.deepEqual([g.result!.type, g.result!.tenpai, g.result!.deltas], ['draw', [0], [8000, -4000, -4000]]);
+  for (const s of [0, 1, 2]) g.act(s, { t: 'next' });
+  assert.deepEqual([g.dealer, g.honba], [0, 1]);
+
+  // 单骑东而四张东都在自己手里：也可以立直
+  const e = game(rig({ hands: ['EEEE 234s 567s 789s', '19m 113s SSNPFFCC', '1111s 3333s SS 999s'], draws: 'N' })).g;
+  assert.ok(opt(e, 0).riichi?.some((t) => kindOf(t) === kinds('N')[0]));
+});

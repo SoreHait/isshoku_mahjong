@@ -198,7 +198,7 @@ export class Game {
     const o: Options = {};
     const counts = countKinds(p.hand);
     if (this.evalTsumo(seat)) o.tsumo = true;
-    if (p.riichi && o.tsumo) return o; // 立直后不可见逃
+    const mustWin = p.riichi > 0 && !!o.tsumo; // 立直后不可见逃：和牌张不能打出，但可以用来开杠
     if (this.isFirstTurn(p) && !p.melds.length && counts.filter((n, k) => n && isYaochu(k)).length >= 9) o.kyuushu = true;
     if (this.canKan) {
       const ankan = counts.map((n, k) => (n >= 4 ? k : -1)).filter((k) => k >= 0 && this.ankanAllowed(p, k));
@@ -207,6 +207,7 @@ export class Game {
         p.riichi ? kindOf(p.drawn!) === p.melds[i].kind && !this.kanFuriten(p) : counts[p.melds[i].kind] > 0);
       if (kakan.length) o.kakan = kakan;
     }
+    if (mustWin) return o;
     o.discard = p.riichi ? [p.drawn!] : [...p.hand];
     if (!p.riichi) {
       this.addTenpai(p, o);
@@ -232,13 +233,12 @@ export class Game {
     return starWaits(p.hand, p.melds).includes(kind) && p.discards.some((d) => kindOf(d.tile) === kind);
   }
 
-  /** 立直后只允许不改变听牌、不造成振听的暗杠 */
+  /** 立直后只允许不改变听牌形状、不造成振听的暗杠 */
   private ankanAllowed(p: Player, kind: number): boolean {
     if (!p.riichi) return true;
     if (kindOf(p.drawn!) !== kind || this.kanFuriten(p)) return false;
-    const before = waits(p.hand.filter((t) => t !== p.drawn), p.melds);
-    const { rest, meld } = this.takeAnkan(p, kind);
-    return sameSet(before, waits(rest, [...p.melds, meld]));
+    const before = waits(p.hand.filter((t) => t !== p.drawn));
+    return sameSet(before, waits(this.takeAnkan(p, kind).rest));
   }
 
   private takeAnkan(p: Player, kind: number): { rest: number[]; meld: Meld } {
@@ -303,7 +303,7 @@ export class Game {
       for (const t of drawn) {
         if (kindOf(t) !== HAKU) continue;
         const closed = p.hand.filter((x) => x !== t);
-        const w = waits(closed, p.melds);
+        const w = waits(closed);
         if (w.length) for (const k of new Set([...w, ...starWaits(closed, p.melds)])) attempt(t, k);
       }
     }
@@ -311,7 +311,7 @@ export class Game {
   }
 
   private allWaits(p: Player, hand = p.hand): number[] {
-    return [...new Set([...waits(hand, p.melds), ...starWaits(hand, p.melds)])];
+    return [...new Set([...waits(hand), ...starWaits(hand, p.melds)])];
   }
 
   /** hand 的听牌与振听；给出 cut 时为打出它之后的情形 */
@@ -321,7 +321,7 @@ export class Game {
     // 同巡振听在打牌时解除，故打出后只看牌河
     const furiten = cut === undefined ? this.isFuriten(p, hand)
       : [...p.discards.map((d) => d.tile), cut].some((t) => w.includes(kindOf(t)));
-    return { waits: waits(hand, p.melds), star: starWaits(hand, p.melds), furiten };
+    return { waits: waits(hand), star: starWaits(hand, p.melds), furiten };
   }
 
   private isFuriten(p: Player, hand = p.hand): boolean {
@@ -617,7 +617,7 @@ export class Game {
   }
 
   private exhaust(): void {
-    const tenpai = SEATS.filter((s) => waits(this.players[s].hand, this.players[s].melds).length > 0);
+    const tenpai = SEATS.filter((s) => waits(this.players[s].hand).length > 0);
     const nagashi = [0, 1, 2].map((i) => (this.dealer + i) % 3).filter((s) =>
       this.players[s].discards.length > 0
       && this.players[s].discards.every((d) => isYaochu(kindOf(d.tile)) && d.calledBy === null));

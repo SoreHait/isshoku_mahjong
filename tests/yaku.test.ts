@@ -48,7 +48,7 @@ test('七对子承认 4+4+6，且为两番', () => {
 
 test('国士：19s 各两张', () => {
   const ks = '19m 1199s ESWNPFC';
-  assert.equal(waits(new Deck().tiles(ks), []).length, 11);
+  assert.equal(waits(new Deck().tiles(ks)).length, 11);
   has(win(ks, '1m'), '国士无双十三面');
   has(win('119m 1199s ESWNPF', 'C'), '国士无双');
   assert.equal(win('19m 199s ESWNPFCC', 'C'), null);
