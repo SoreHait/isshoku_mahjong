@@ -7,12 +7,13 @@ import { frameMs } from '../shared/timing.ts';
 import type { Clock, Frame, RoomView, ServerMsg } from '../shared/types.ts';
 import { Hud } from './hud.ts';
 import { showLobby, showRoom } from './lobby.ts';
-import { connect, send } from './net.ts';
+import { connect, send, watchQuality } from './net.ts';
 import { TableScene } from './scene.ts';
 
 const gameEl = document.getElementById('game')!;
 const lobbyEl = document.getElementById('lobby')!;
 const toastEl = document.getElementById('toast')!;
+const netEl = document.getElementById('net')!;
 
 const stageEl = document.getElementById('stage')!;
 const scene = new TableScene(stageEl, document.getElementById('table') as HTMLCanvasElement);
@@ -33,7 +34,7 @@ function setSuit(suit: Suit): void {
 function showTable(on: boolean): void {
   gameEl.hidden = !on;
   lobbyEl.hidden = on;
-  (on ? stageEl : document.body).append(toastEl); // 手机竖握时牌桌会旋转，提示随之旋转
+  (on ? stageEl : document.body).append(netEl, toastEl); // 手机竖握时牌桌会旋转，提示随之旋转
 }
 
 /** 终局后返回房间 */
@@ -102,4 +103,9 @@ function onMessage(m: ServerMsg): void {
 connect(onMessage, (online) => {
   if (online) toast('');
   else { shownDecision = 0; toast('连接断开，正在重连', true); }
+});
+
+watchQuality((q) => {
+  netEl.textContent = q ? `ping ${q.ping} ms · loss ${q.loss}%` : '';
+  netEl.className = !q ? '' : q.ping >= 300 || q.loss >= 10 ? 'bad' : q.ping >= 150 || q.loss > 0 ? 'fair' : '';
 });

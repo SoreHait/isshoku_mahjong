@@ -154,6 +154,8 @@ export class Room {
     if (o.next) return { t: 'next' };
     if (o.stop) return { t: 'stop', stop: false };
     if (o.pass) return { t: 'pass' };
+    if (o.ron) return { t: 'ron' }; // 立直后不可见逃
+    if (o.tsumo && !o.discard) return { t: 'tsumo' };
     const p = this.game!.players[seat];
     return { t: 'discard', tile: p.drawn ?? o.discard!.at(-1)! };
   }

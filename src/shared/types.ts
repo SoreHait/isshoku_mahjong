@@ -160,10 +160,12 @@ export type ClientMsg =
   | { t: 'join'; code: string }
   | { t: 'leave' | 'start' }
   | { t: 'options'; options: RoomOptions }
-  | { t: 'act'; id: number; action: Action };
+  | { t: 'act'; id: number; action: Action }
+  | { t: 'ping'; at: number }; // 探测延迟；at 为客户端时刻，由服务器原样送回
 
 export type ServerMsg =
   | { t: 'lobby' }
   | { t: 'room'; room: RoomView }
   | { t: 'frames'; frames: Frame[]; names: string[]; online: boolean[]; decision: number; clock: Clock | null }
-  | { t: 'error'; message: string };
+  | { t: 'error'; message: string }
+  | { t: 'pong'; at: number };

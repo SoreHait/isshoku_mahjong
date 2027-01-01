@@ -353,3 +353,51 @@ test('起手的花未拔出时，不能以余牌荣和', () => {
   cut(g, 0, '9s');
   assert.equal(opt(g, 1).ron, undefined);
 });
+
+test('立直后不可见逃：荣和、自摸、抢杠都只能和牌', () => {
+  const hands: [string, string, string] = ['234s 234s 678s 99m E 6s', '19m 55s 13s SWNPFCC', '1111s 3333s SSS 99s'];
+  const a = game(rig({ hands, draws: '7s 1s' })).g;
+  cut(a, 0, 'E', 'riichi'); passAll(a);
+  cut(a, 1, '5s');
+  assert.deepEqual(opt(a, 0), { ron: true });
+  assert.equal(a.act(0, { t: 'pass' }), false);
+  a.act(0, { t: 'ron' });
+  assert.ok(yaku(a).includes('两立直'));
+
+  const b = game(rig({ hands, draws: '7s 1m 1s 8s' })).g;
+  cut(b, 0, 'E', 'riichi'); passAll(b); cut(b, 1, '1m'); passAll(b); cut(b, 2, '1s'); passAll(b);
+  assert.deepEqual(opt(b, 0), { tsumo: true });
+
+  // 座位 1 碰 5s 后加杠，座位 0 之后才立直
+  const c = game(rig({ hands: ['234s 234s 678s 99m 6s E', '55s 19m SSWWNNPFC', '5s 1111s 3333s 2222s'], draws: 'N 1m 1s P 7s 5s' })).g;
+  cut(c, 0, 'N'); passAll(c); cut(c, 1, '1m'); passAll(c); cut(c, 2, '5s');
+  c.act(1, { t: 'pon', tiles: opt(c, 1).pon![0] });
+  cut(c, 1, 'C'); passAll(c);
+  cut(c, 2, '1s'); passAll(c);
+  cut(c, 0, 'E', 'riichi'); passAll(c);
+  c.act(1, { t: 'kakan', meld: 0 });
+  assert.deepEqual(opt(c, 0), { ron: true });
+});
+
+test('立直者可荣和时他人先碰：仍只能荣和', () => {
+  const { g } = game(rig({ hands: ['234s 234s 678s 99m E 6s', '5s 19m 13s ESWNPFCC', '55s 1111s 3333s 9s SS'], draws: '7s 1s' }));
+  cut(g, 0, 'E', 'riichi'); passAll(g);
+  cut(g, 1, '5s');
+  g.act(2, { t: 'pon', tiles: opt(g, 2).pon![0] });
+  assert.deepEqual(opt(g, 0), { ron: true });
+  g.act(0, { t: 'ron' });
+  assert.equal(g.result!.wins[0].seat, 0);
+});
+
+test('立直后不允许造成八星阵振听的杠', () => {
+  // 6 张 5s、河里 1 张 5s；立直后再摸到 5s，杠则第 8 张（已打出）成为振听的听牌
+  const mk = (first: string) => {
+    const { g } = game(rig({ hands: ['555555s 678s 99m E N', '19m 13s ESWNPFCC 1s', '1111s 3333s SSS 99s'], draws: `${first} 1m 1s E F 9s 5s` }));
+    cut(g, 0, first); passAll(g); cut(g, 1, '1m'); passAll(g); cut(g, 2, '1s'); passAll(g);
+    cut(g, 0, 'N', 'riichi'); passAll(g); cut(g, 1, 'F'); passAll(g); cut(g, 2, '9s'); passAll(g);
+    assert.equal(kindOf(g.players[0].drawn!), kinds('5s')[0]);
+    return opt(g, 0);
+  };
+  assert.equal(mk('5s').ankan, undefined);
+  assert.deepEqual(mk('P').ankan, kinds('5s'));
+});

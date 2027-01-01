@@ -56,6 +56,7 @@ function onConnection(ws: WebSocket & { alive?: boolean }): void {
     let m: ClientMsg;
     try { m = JSON.parse(String(raw)); } catch { return; }
     if (!m || typeof m !== 'object') return;
+    if (m.t === 'ping') { send({ t: 'pong', at: m.at }); return; }
     if (m.t === 'hello') {
       if (typeof m.uid !== 'string' || m.uid.length < 16) return;
       const name = String(m.name).trim().slice(0, 12) || '无名雀士';

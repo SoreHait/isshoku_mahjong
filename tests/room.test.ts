@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Room, type Client } from '../src/server/room.ts';
+import { Game } from '../src/server/game.ts';
+import { kindOf } from '../src/shared/tiles.ts';
 import type { ServerMsg } from '../src/shared/types.ts';
+import { OPTS, kinds, rig } from './helpers.ts';
 
 type Frames = Extract<ServerMsg, { t: 'frames' }>;
 function setup() {
@@ -69,4 +72,25 @@ test('过期或非法操作被忽略；重连后收到当前局面与剩余时�
 
   room.act(clients[i], decision, { t: 'discard', tile });
   assert.notEqual(last(i).decision, decision);
+});
+
+test('立直者超时未操作时自动和牌', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  for (const [draws, loser] of [['7s 1s', 1], ['7s 1m 1s 8s', null]] as const) {
+    const { room, clients } = setup();
+    const deal = rig({ hands: ['234s 234s 678s 99m E 6s', '19m 55s 13s SWNPFCC', '1111s 3333s SSS 99s'], draws });
+    (room as any).createGame = () => {
+      const g: Game = new Game(OPTS, (ev) => { for (const s of [0, 1, 2]) (room as any).frames[s].push({ ev, view: g.view(s) }); }, deal);
+      return g;
+    };
+    room.start(clients[0]);
+    const g: Game = (room as any).game;
+    const act = (seat: number, kind: number, type: 'discard' | 'riichi' = 'discard') =>
+      (room as any).perform(seat, { t: type, tile: g.pending.get(seat)!.discard!.findLast((x) => kindOf(x) === kind)! });
+    act(0, kinds('E')[0], 'riichi');
+    if (loser) act(1, kinds('5s')[0]);
+    for (let i = 0; i < 60 && !g.result; i++) t.mock.timers.tick(1000);
+    assert.equal(g.result!.wins[0].seat, 0);
+    assert.equal(g.result!.wins[0].loser, loser);
+  }
 });

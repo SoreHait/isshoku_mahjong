@@ -89,6 +89,9 @@ input { width: 100%; min-width: 0; padding: 11px 14px; border-radius: 10px; bord
   background: var(--ink); padding: 10px 20px; border-radius: 10px; box-shadow: 0 6px 24px rgb(0 0 0 / .4);
 }
 #toast:empty { display: none; }
+/* 连接质量 */
+#net { position: fixed; top: 6px; right: 10px; z-index: 40; font: 600 13px/1.3 var(--num); opacity: .75; }
+#net.fair { color: var(--gold); opacity: 1; } #net.bad { color: #ff7d6b; opacity: 1; }
 
 /* ── 对局 ── 手牌左端固定，副露后右侧空出 */
 #game { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }

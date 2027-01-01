@@ -8,16 +8,16 @@ import { OPTS } from './helpers.ts';
 
 const pick = <T>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 
-/** 倾向和牌、立直、开杠的简单随机打法。wins = false 时从不和牌，用来覆盖流局 */
+/** 倾向和牌、立直、开杠的简单随机打法。wins = false 时从不立直、和牌，用来覆盖流局 */
 function choose(g: Game, seat: number, o: Options, wins: boolean): Action {
   if (o.next) return { t: 'next' };
   if (o.stop) return { t: 'stop', stop: Math.random() < 0.3 };
-  if (o.tsumo && wins) return { t: 'tsumo' };
-  if (o.ron && wins && Math.random() < 0.9) return { t: 'ron' };
+  if (o.tsumo && (wins || !o.discard)) return { t: 'tsumo' };
+  if (o.ron && (!o.pass || (wins && Math.random() < 0.9))) return { t: 'ron' };
   if (o.kyuushu && Math.random() < 0.5) return { t: 'kyuushu' };
   if (o.kakan && Math.random() < 0.8) return { t: 'kakan', meld: pick(o.kakan) };
   if (o.ankan && Math.random() < 0.8) return { t: 'ankan', kind: pick(o.ankan) };
-  if (o.riichi && Math.random() < 0.9) return { t: 'riichi', tile: pick(o.riichi) };
+  if (o.riichi && wins && Math.random() < 0.9) return { t: 'riichi', tile: pick(o.riichi) };
   if (o.daiminkan && Math.random() < 0.3) return { t: 'daiminkan' };
   if (o.pon && Math.random() < 0.3) return { t: 'pon', tiles: pick(o.pon) };
   if (o.pass) return { t: 'pass' };
@@ -40,6 +40,7 @@ function check(g: Game): void {
   ]);
   assert.equal(new Set(seen).size, seen.length, '牌重复');
   assert.equal(seen.length, g.live + g.rinshan, '牌数不守恒');
+  for (const s of [0, 1, 2]) if (g.players[s].riichi) assert.ok(!g.view(s).tenpai?.furiten, '立直后振听');
   assert.ok(g.remaining >= 0 && g.rinshan <= 8 && g.kanCount <= 4);
   if (g.phase !== 'final') assert.ok(g.pending.size > 0, `卡死于 ${g.phase}`);
 }

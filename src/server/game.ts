@@ -26,7 +26,6 @@ interface Player {
   riichi: 0 | 1 | 2;
   ippatsu: boolean;
   tempFuriten: boolean;    // 同巡振听
-  riichiFuriten: boolean;  // 立直后见逃
   firstKans: number;       // 起手第一巡内自己连续开杠的次数
   pao: { sangen: number | null; sushi: number | null };
 }
@@ -132,7 +131,7 @@ export class Game {
     this.pending.clear();
     this.players = SEATS.map(() => ({
       hand: [], drawn: null, melds: [], flowers: [], discards: [], riichi: 0, ippatsu: false,
-      tempFuriten: false, riichiFuriten: false, firstKans: 0, pao: { sangen: null, sushi: null },
+      tempFuriten: false, firstKans: 0, pao: { sangen: null, sushi: null },
     }));
     for (const n of [4, 4, 4, 1]) {
       for (let i = 0; i < 3; i++) {
@@ -199,12 +198,13 @@ export class Game {
     const o: Options = {};
     const counts = countKinds(p.hand);
     if (this.evalTsumo(seat)) o.tsumo = true;
+    if (p.riichi && o.tsumo) return o; // 立直后不可见逃
     if (this.isFirstTurn(p) && !p.melds.length && counts.filter((n, k) => n && isYaochu(k)).length >= 9) o.kyuushu = true;
     if (this.canKan) {
       const ankan = counts.map((n, k) => (n >= 4 ? k : -1)).filter((k) => k >= 0 && this.ankanAllowed(p, k));
       if (ankan.length) o.ankan = ankan;
       const kakan = p.melds.map((_, i) => i).filter((i) =>
-        p.riichi ? kindOf(p.drawn!) === p.melds[i].kind : counts[p.melds[i].kind] > 0);
+        p.riichi ? kindOf(p.drawn!) === p.melds[i].kind && !this.kanFuriten(p) : counts[p.melds[i].kind] > 0);
       if (kakan.length) o.kakan = kakan;
     }
     o.discard = p.riichi ? [p.drawn!] : [...p.hand];
@@ -226,10 +226,16 @@ export class Game {
     if (Object.keys(tenpai).length) o.tenpai = tenpai;
   }
 
-  /** 立直后只允许不改变听牌的暗杠 */
+  /** 立直后杠刚摸的牌会凑满 7 张同种牌、而第 8 张已被自己打出：成八星阵振听 */
+  private kanFuriten(p: Player): boolean {
+    const kind = kindOf(p.drawn!);
+    return starWaits(p.hand, p.melds).includes(kind) && p.discards.some((d) => kindOf(d.tile) === kind);
+  }
+
+  /** 立直后只允许不改变听牌、不造成振听的暗杠 */
   private ankanAllowed(p: Player, kind: number): boolean {
     if (!p.riichi) return true;
-    if (kindOf(p.drawn!) !== kind) return false;
+    if (kindOf(p.drawn!) !== kind || this.kanFuriten(p)) return false;
     const before = waits(p.hand.filter((t) => t !== p.drawn), p.melds);
     const { rest, meld } = this.takeAnkan(p, kind);
     return sameSet(before, waits(rest, [...p.melds, meld]));
@@ -319,7 +325,7 @@ export class Game {
   }
 
   private isFuriten(p: Player, hand = p.hand): boolean {
-    if (p.tempFuriten || p.riichiFuriten) return true;
+    if (p.tempFuriten) return true;
     const w = this.allWaits(p, hand);
     return p.discards.some((d) => w.includes(kindOf(d.tile)));
   }
@@ -366,8 +372,8 @@ export class Game {
         this.pending.delete(seat);
         this.call = { seat, pon };
         for (const [s, x] of this.pending) {
-          if (x.ron) this.pending.set(s, { ron: true, pass: true });
-          else this.pending.delete(s);
+          if (!x.ron) this.pending.delete(s);
+          else if (x.pass) this.pending.set(s, { ron: true, pass: true });
         }
         this.resolveClaims();
         return true;
@@ -426,7 +432,7 @@ export class Game {
         if (combos.size && canCut) o.pon = [...combos.values()];
         if (same.length >= 3 && this.canKan) o.daiminkan = true;
       }
-      if (o.ron || o.pon || o.daiminkan) this.pending.set(s, { ...o, pass: true });
+      if (o.ron || o.pon || o.daiminkan) this.pending.set(s, q.riichi ? o : { ...o, pass: true }); // 立直后不可见逃
     }
     this.emit({ t: 'discard', seat, tile, tsumogiri });
     if (!this.pending.size) this.resolveClaims();
@@ -442,14 +448,13 @@ export class Game {
     const { seat: from, tile } = this.claimTile!;
     if (this.rons.length) { this.ron(); return; }
 
-    // 见逃：听牌张未荣和者进入同巡振听（立直者永久振听）
+    // 见逃：听牌张未荣和者进入同巡振听（立直者必须荣和，不会见逃）
     for (const s of SEATS) {
       const q = this.players[s];
       if (s === from || !this.allWaits(q).includes(kindOf(tile))) continue;
       // 暗杠只有国士能抢，其他听牌者不算见逃
       if (this.claimTile!.ankan && !this.evalRonIgnoringFuriten(s, tile)) continue;
-      if (q.riichi) q.riichiFuriten = true;
-      else q.tempFuriten = true;
+      q.tempFuriten = true;
     }
 
     if (this.phase === 'chankan') { this.establishKan(from); return; }
@@ -543,7 +548,7 @@ export class Game {
     this.call = null;
     for (const s of [(seat + 1) % 3, (seat + 2) % 3]) {
       if (ankan && !this.evalRonIgnoringFuriten(s, tile)) continue;
-      if (this.evalRon(s, tile, true)) this.pending.set(s, { ron: true, pass: true });
+      if (this.evalRon(s, tile, true)) this.pending.set(s, this.players[s].riichi ? { ron: true } : { ron: true, pass: true });
     }
     if (!this.pending.size) this.resolveClaims();
   }
