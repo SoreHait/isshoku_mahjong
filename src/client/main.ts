@@ -92,7 +92,7 @@ function onMessage(m: ServerMsg): void {
       break;
     case 'error': toast(m.message); break;
     case 'frames':
-      hud.setPlayers(m.names, m.online);
+      hud.setPlayers(m.names, m.online, m.scores);
       decision = { id: m.decision, clock: m.clock };
       queue.push(...m.frames);
       void play();

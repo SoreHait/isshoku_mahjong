@@ -44,6 +44,48 @@ test('全员挂机也能靠计时打完整场', (t) => {
   assert.equal(f.frames.at(-1)!.view.final!.length, 3);
 });
 
+test('记分板：跨场累计，退出后回来继续，换人或房主重置则清零', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
+  const { room, clients, inbox } = setup();
+  const scores = () => inbox[0].findLast((m) => m.t === 'room')!.room.players.map((p) => p.score);
+  const expected = [0, 0, 0];
+  const playMatch = () => {
+    room.start(clients[0]);
+    const seats: Client[] = (room as any).seats;
+    while (room.playing) {
+      t.mock.timers.tick(1000);
+      for (const box of inbox) if (box.length > 50) box.splice(0, box.length - 10);
+    }
+    const last = inbox[0].findLast((m): m is Frames => m.t === 'frames')!;
+    for (const r of last.frames.at(-1)!.view.final!) expected[clients.indexOf(seats[r.seat])] += r.total;
+    assert.deepEqual(last.scores, seats.map((c) => expected[clients.indexOf(c)]), '终局画面的累计已含本场');
+  };
+  assert.deepEqual(scores(), [0, 0, 0]);
+  playMatch();
+  assert.deepEqual(scores(), expected);
+  playMatch();
+  assert.deepEqual(scores(), expected);
+  assert.ok(expected.some(Boolean));
+
+  room.leave(clients[2]);
+  assert.deepEqual(scores(), expected.slice(0, 2));
+  clients[2] = { ...clients[2] }; // 断线重连后是新的 Client，uid 不变
+  room.join(clients[2]);
+  assert.deepEqual(scores(), expected, '同一人回来继续累计');
+
+  room.resetScores(clients[1]);
+  assert.deepEqual(scores(), expected, '非房主不能重置');
+  room.resetScores(clients[0]);
+  assert.deepEqual(scores(), [0, 0, 0]);
+
+  expected.fill(0);
+  playMatch();
+  assert.deepEqual(scores(), expected, '重置后重新累计');
+  room.leave(clients[2]);
+  room.join({ uid: 'x', name: 'x', room: null, send: null });
+  assert.deepEqual(scores(), [0, 0, 0], '换人后全部清零');
+});
+
 test('过期或非法操作被忽略；重连后收到当前局面与剩余时间', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout', 'Date'] });
   const { room, clients, last } = setup();

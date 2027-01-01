@@ -19,6 +19,7 @@ export class Room {
   options: RoomOptions = { suit: 'alt', chip: true, bustYakuman: true, wareme: false, time: 0 };
   members: Client[] = []; // members[0] 为房主
   emptySince = 0;
+  private scores = new Map<string, number>(); // uid -> 累计得分；首次终局后才有，退出者的也保留
   private game: Game | null = null;
   private seats: Client[] = [];
   private frames: Frame[][] = [[], [], []];
@@ -33,6 +34,7 @@ export class Room {
   join(c: Client): string | null {
     if (this.playing) return '对局已经开始，无法加入';
     if (this.members.length >= 3) return '房间已满';
+    if (!this.scores.has(c.uid)) this.scores.clear(); // 换人了
     this.members.push(c);
     c.room = this;
     this.broadcastRoom();
@@ -57,6 +59,12 @@ export class Room {
     this.broadcastRoom();
   }
 
+  resetScores(c: Client): void {
+    if (c !== this.members[0] || this.playing) return;
+    this.scores.clear();
+    this.broadcastRoom();
+  }
+
   /** 连接状态或名字变化 */
   refresh(c: Client): void {
     this.broadcastRoom();
@@ -73,7 +81,7 @@ export class Room {
         t: 'room',
         room: {
           code: this.code, options: this.options, playing: this.playing,
-          players: this.members.map((m, i) => ({ name: m.name, online: !!m.send, host: i === 0, me: m === me })),
+          players: this.members.map((m, i) => ({ name: m.name, online: !!m.send, host: i === 0, me: m === me, score: this.scores.get(m.uid) ?? 0 })),
         },
       });
     }
@@ -121,6 +129,12 @@ export class Room {
   /** 发送累积的事件，并为新的待决操作开始计时 */
   private flush(): void {
     const game = this.game!;
+    if (game.phase === 'final') { // 先计入累计，终局画面要用
+      for (const r of game.final!) {
+        const { uid } = this.seats[r.seat];
+        this.scores.set(uid, (this.scores.get(uid) ?? 0) + r.total);
+      }
+    }
     const animation = this.frames[0].reduce((n, f) => n + frameMs(f.ev), 0);
     for (const s of SEATS) {
       const options = game.pending.get(s);
@@ -166,6 +180,7 @@ export class Room {
     this.seats[seat].send?.({
       t: 'frames', frames,
       names: this.seats.map((c) => c.name), online: this.seats.map((c) => !!c.send),
+      scores: this.seats.map((c) => this.scores.get(c.uid) ?? 0),
       decision: d?.id ?? 0,
       clock: d && {
         base: Math.max(0, d.base - used),

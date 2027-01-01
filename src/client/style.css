@@ -63,12 +63,13 @@ input { width: 100%; min-width: 0; padding: 11px 14px; border-radius: 10px; bord
 .card button:active:enabled { transform: translateY(1px); }
 .card .primary, .sheet .primary { background: var(--gold); color: var(--ink); font-weight: 600; }
 .card .primary:hover:enabled, .sheet .primary:hover:enabled { background: #ffdd7d; }
-.card .primary:disabled, .sheet .primary:disabled { opacity: .5; }
+.card button:disabled, .sheet .primary:disabled { opacity: .5; }
 .code { display: flex; align-items: center; gap: 14px; }
 .code strong { font: 600 44px/1 var(--num); letter-spacing: .12em; margin-right: auto; }
 .seats { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .seats li { background: rgb(255 255 255 / .1); border-radius: 12px; padding: 12px; min-height: 68px; overflow-wrap: anywhere; }
-.seats li small { display: block; }
+.seats li small { display: block; min-height: 1lh; }
+.seats li b { font: 600 25px/1.2 var(--num); }
 .seats .empty { background: none; border: 1px dashed rgb(255 255 255 / .35); opacity: .7; }
 .seats .offline { opacity: .55; }
 .options { display: grid; gap: 10px; }
@@ -243,6 +244,7 @@ input { width: 100%; min-width: 0; padding: 11px 14px; border-radius: 10px; bord
 .final tbody tr { border-top: 1px solid rgb(255 255 255 / .16); }
 .final .first { background: rgb(255 207 74 / .14); }
 .final .total { font: 600 32px/1 var(--num); color: var(--gold); }
+.final .sum { font: 600 25px/1 var(--num); }
 
 @media (max-width: 640px) {
   .option { flex-wrap: wrap; }
@@ -265,7 +267,10 @@ input { width: 100%; min-width: 0; padding: 11px 14px; border-radius: 10px; bord
   .deltas li { padding: 5px 10px; }
   .deltas b { font-size: 18px; }
   .sheet button { padding: 6px 18px; }
-  .final th, .final td { padding: 6px 10px; }
+  .final th, .final td { padding: 6px 7px; white-space: nowrap; }
+  .final td:nth-child(2) { min-width: 5em; white-space: normal; overflow-wrap: anywhere; }
+  .final .total { font-size: 24px; }
+  .final .sum { font-size: 20px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before { animation-duration: 1ms !important; animation-delay: 0ms !important; transition: none !important; }

@@ -150,7 +150,7 @@ export interface Frame { ev: GameEvent; view: GameView }
 export interface RoomView {
   code: string;
   options: RoomOptions;
-  players: { name: string; online: boolean; host: boolean; me: boolean }[];
+  players: { name: string; online: boolean; host: boolean; me: boolean; score: number }[]; // score 为跨局累计
   playing: boolean;
 }
 
@@ -158,7 +158,7 @@ export type ClientMsg =
   | { t: 'hello'; uid: string; name: string }
   | { t: 'create' }
   | { t: 'join'; code: string }
-  | { t: 'leave' | 'start' }
+  | { t: 'leave' | 'start' | 'resetScores' }
   | { t: 'options'; options: RoomOptions }
   | { t: 'act'; id: number; action: Action }
   | { t: 'ping'; at: number }; // 探测延迟；at 为客户端时刻，由服务器原样送回
@@ -166,6 +166,6 @@ export type ClientMsg =
 export type ServerMsg =
   | { t: 'lobby' }
   | { t: 'room'; room: RoomView }
-  | { t: 'frames'; frames: Frame[]; names: string[]; online: boolean[]; decision: number; clock: Clock | null }
+  | { t: 'frames'; frames: Frame[]; names: string[]; online: boolean[]; scores: number[]; decision: number; clock: Clock | null }
   | { t: 'error'; message: string }
   | { t: 'pong'; at: number };

@@ -23,6 +23,7 @@ export class Hud {
   private readonly close: () => void;
   private view: GameView | null = null;
   private names: string[] = [];
+  private scores: number[] = []; // 跨局累计
   private riichiMode = false;
   private touch = false; // 最近一次按下是否为触屏
   private deadline: { at: number; pool: number } | null = null;
@@ -39,7 +40,8 @@ export class Hud {
     setInterval(() => this.tickClock(), 100);
   }
 
-  setPlayers(names: string[], online: boolean[]): void {
+  setPlayers(names: string[], online: boolean[], scores: number[]): void {
+    this.scores = scores;
     this.names = names.map((n, i) => (online[i] ? n : `${n}（离线）`));
     if (this.view) this.drawPlates();
   }
@@ -53,7 +55,7 @@ export class Hud {
     this.actions.replaceChildren();
     if (ev.t !== 'sync') this.sheet.replaceChildren();
     if (ev.t === 'result') this.sheet.replaceChildren(handResult(v, this.names, () => this.act({ t: 'next' })));
-    if (ev.t === 'final') this.sheet.replaceChildren(finalResult(v, this.names, this.close));
+    if (ev.t === 'final') this.sheet.replaceChildren(finalResult(v, this.names, this.scores, this.close));
     // 重连时直接恢复结算画面
     if (ev.t === 'sync' && v.result && v.options.next && !this.sheet.childElementCount) {
       this.sheet.replaceChildren(handResult(v, this.names, () => this.act({ t: 'next' })));

@@ -1,7 +1,7 @@
 // 大厅与房间等待页
 import { firstTile, suitKind, type Suit } from '../shared/tiles.ts';
 import { TIME_LIMITS, type RoomOptions, type RoomView } from '../shared/types.ts';
-import { h, tileImg } from './dom.ts';
+import { h, signed, tileImg } from './dom.ts';
 import { playerName, rename, send } from './net.ts';
 
 
@@ -71,8 +71,12 @@ export function showRoom(room: RoomView): void {
         const p = room.players[i];
         if (!p) return h('li', { class: 'empty' }, '等待加入');
         return h('li', { class: p.online ? '' : 'offline' }, p.name,
-          h('small', {}, [p.host && '房主', p.me && '你', !p.online && '离线'].filter(Boolean).join(' · ')));
+          h('small', {}, [p.host && '房主', p.me && '你', !p.online && '离线'].filter(Boolean).join(' · ')),
+          h('b', { class: p.score > 0 ? 'up' : p.score < 0 ? 'down' : '' }, signed(p.score)));
       })),
+      h('div', { class: 'option' },
+        h('div', {}, h('b', {}, '记分板'), h('small', {}, '累计每场终局的合计；退出后回来继续累计，换人则全部清零')),
+        host && h('button', { disabled: room.players.every((p) => !p.score), onclick: () => send({ t: 'resetScores' }) }, '重置记分板')),
       h('div', { class: 'options' },
         optionRow<Suit | 'alt'>('花色', '交替：首局随机，之后每局轮换', o.suit, [['s', '纯索子'], ['p', '纯筒子'], ['alt', '交替']], host, (suit) => set({ suit })),
         optionRow('chip', '一发、里宝、赤、花、役满；每枚计 4 点', o.chip, onOff, host, (chip) => set({ chip })),

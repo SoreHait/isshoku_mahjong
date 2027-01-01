@@ -41,6 +41,7 @@ function handle(c: Client, m: ClientMsg): void {
       return;
     }
     case 'options': c.room?.setOptions(c, m.options); return;
+    case 'resetScores': c.room?.resetScores(c); return;
     case 'start': c.room?.start(c); return;
     case 'act': c.room?.act(c, m.id, m.action); return;
   }

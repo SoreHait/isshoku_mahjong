@@ -56,19 +56,19 @@ export function handResult(v: GameView, names: string[], onNext: () => void): HT
     h('div', { class: 'row end' }, next)));
 }
 
-export function finalResult(v: GameView, names: string[], onClose: () => void): HTMLElement {
+export function finalResult(v: GameView, names: string[], scores: number[], onClose: () => void): HTMLElement {
   const f = v.final!;
   const chip = f.some((r) => r.chips), bust = f.some((r) => r.bust);
   return h('div', { class: 'overlay' }, h('div', { class: 'sheet final' },
     h('h2', {}, '终局'),
     h('table', {},
-      h('thead', {}, h('tr', {}, ...['顺位', '', '点数', '得点', '顺位点', bust && '击飞赏', chip && 'chip', '合计']
+      h('thead', {}, h('tr', {}, ...['顺位', '', '点数', '得点', '顺位点', bust && '击飞赏', chip && 'chip', '合计', '累计']
         .filter((x) => x !== false).map((x) => h('th', {}, x as string)))),
       h('tbody', {}, ...f.map((r) => h('tr', { class: r.rank === 1 ? 'first' : '' },
         h('td', {}, String(r.rank)), h('td', {}, names[r.seat]),
         h('td', {}, num(r.points)), h('td', {}, signed(r.base, 1)), h('td', {}, signed(r.uma)),
         bust && h('td', {}, signed(r.bust)), chip && h('td', {}, `${signed(r.chip)}（${num(r.chips)} 枚）`),
-        h('td', { class: 'total' }, signed(r.total, 1)))))),
+        h('td', { class: 'total' }, signed(r.total, 1)), h('td', { class: 'sum' }, signed(scores[r.seat])))))),
     h('div', { class: 'row end' }, h('button', { class: 'primary', onclick: onClose }, '返回房间'))));
 }
 
