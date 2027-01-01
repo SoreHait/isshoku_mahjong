@@ -6,7 +6,7 @@ import type { WinResult } from '../src/shared/types.ts';
 const table = (o: Partial<Table> = {}): Table =>
   ({ points: [70000, 70000, 70000], dealer: 0, honba: 0, sticks: 0, wareme: null, chip: true, bustYakuman: false, ...o });
 const mangan: WinResult = { yaku: [], han: 5, fu: 30, yakuman: 0, oneHan: false, bust: false, paoMult: { sangen: 0, sushi: 0 }, chips: 2 };
-const ym = (n: number, bust = true): WinResult => ({ ...mangan, han: 0, fu: 0, yakuman: n, bust, chips: n * 10 });
+const ym = (n: number, bust = true, tsumo = false): WinResult => ({ ...mangan, han: 0, fu: 0, yakuman: n, bust, chips: n * (tsumo ? 5 : 10) });
 const w = (seat: number, loser: number | null, result: WinResult, pao: number | null = null, paoMult = 0) => ({ seat, loser, result, pao, paoMult });
 const totals = (t: Table, s: ReturnType<typeof settleWins>) =>
   finalScores(t.points.map((p, i) => p + s.deltas[i]), s.chipDeltas, s, 0);
@@ -38,7 +38,7 @@ test('罚符：每个不听者付每个听牌者 4000', () => {
 
 test('包牌：自摸全包、铳和半包、chip 全包、复合只包对应役满', () => {
   assert.deepEqual(settleWins(table(), [w(1, null, ym(1), 2, 1)]).deltas, [0, 30000, -30000]);
-  assert.deepEqual(settleWins(table(), [w(1, null, ym(1), 2, 1)]).chipDeltas, [0, 20, -20]);
+  assert.deepEqual(settleWins(table(), [w(1, null, ym(1, true, true), 2, 1)]).chipDeltas, [0, 10, -10]);
   assert.deepEqual(settleWins(table(), [w(1, 0, ym(1), 2, 1)]).deltas, [-16000, 32000, -16000]);
   assert.deepEqual(settleWins(table(), [w(1, 0, ym(1), 2, 1)]).chipDeltas, [0, 10, -10]);
   assert.deepEqual(settleWins(table(), [w(1, 2, ym(1), 2, 1)]).deltas, [0, 32000, -32000]);
@@ -93,7 +93,7 @@ test('不含击飞规则的役满不触发击飞', () => {
 test('流局役满', () => {
   const s = settleNagashi(table(), [1]);
   assert.deepEqual(s.deltas, [-60000, 90000, -30000]);
-  assert.deepEqual(s.chipDeltas, [-30, 60, -30]);
+  assert.deepEqual(s.chipDeltas, [-15, 30, -15]);
   const b = settleNagashi(table({ bustYakuman: true }), [1]);
   assert.deepEqual([b.deltas, b.first], [[-70000, 140000, -70000], 1]);
 });

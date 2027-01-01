@@ -108,7 +108,7 @@ export function settleWins(t: Table, winners: Winner[]): Settlement {
   return { deltas: l.points, chipDeltas: l.chips, handPoints, busts, first, last };
 }
 
-/** 流局役满：3 倍役满自摸点数，chip 30 枚；不计本场，供托留场。seats 按亲家起的顺序 */
+/** 流局役满：3 倍役满自摸点数，chip 15 枚 all；不计本场，供托留场。seats 按亲家起的顺序 */
 export function settleNagashi(t: Table, seats: number[]): Settlement {
   const l = new Ledger();
   const busts: Bust[] = [];
@@ -120,7 +120,7 @@ export function settleNagashi(t: Table, seats: number[]): Settlement {
       const n = tsumoPoints(value, s === t.dealer, o === t.dealer) * (o === t.wareme || s === t.wareme ? 2 : 1);
       l.move(o, s, n);
       gained += n;
-      if (t.chip) l.chip(o, s, 30);
+      if (t.chip) l.chip(o, s, 15);
     }
     handPoints.push(gained);
   }

@@ -232,7 +232,7 @@ function evaluateForm(c: WinCtx, form: Form, hand: number[], all: number[]): Win
       han: 0, fu: 0, yakuman: mult, oneHan: false,
       bust: ym.some((i) => i.bust),
       paoMult: { sangen: pao('sangen'), sushi: pao('sushi') },
-      chips: mult * 10 + plainChips,
+      chips: mult * (c.tsumo ? 5 : 10) + plainChips, // 役满 chip 按总收入计，自摸时两家各付一半
     };
   }
 

@@ -36,7 +36,7 @@ export interface WinResult {
   oneHan: boolean;     // 一番门清牌 → 役满点数
   bust: boolean;       // 含击飞规则役满
   paoMult: { sangen: number; sushi: number };
-  chips: number;
+  chips: number;       // 每个付者的枚数（自摸时两家各付）
 }
 
 export interface WinView {

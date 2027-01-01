@@ -50,7 +50,7 @@ test('拔花：自动补岭上牌，不算岭上；第四张立即各收 5 chip'
   assert.equal(g.rinshan, 4);
   g.act(0, { t: 'tsumo' });
   assert.deepEqual(yaku(g), ['天和']);
-  assert.deepEqual(g.result!.chipDeltas, [30, -15, -15]);
+  assert.deepEqual(g.result!.chipDeltas, [20, -10, -10]);
 });
 
 test('立直后一发摸白作高目', () => {

@@ -120,6 +120,7 @@ test('宝牌与 chip', () => {
   assert.equal(r.chips, 1 + 2 + 2);
   assert.equal(win('123s 456s 789s 99m EE', 'E', { flowers: 4 })!.chips, 5);
   assert.equal(win('111m 999m 111s 666s E', 'E', { flowers: 1 })!.chips, 21, '役满 chip 再加普通 chip');
+  assert.equal(win('111m 999m 111s 666s E', 'E', { flowers: 1, tsumo: true })!.chips, 11, '自摸时役满 chip 每家减半，普通 chip 不变');
 });
 
 test('一番门清牌记作役满点数、无 chip', () => {
