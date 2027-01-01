@@ -76,10 +76,14 @@ export interface FinalRow {
   base: number; uma: number; bust: number; chip: number; chips: number; total: number;
 }
 
+/** 听牌（牌种）。star 为可成八星阵的第 8 张；waits 为空时只听八星阵，不算一般听牌 */
+export interface Tenpai { waits: number[]; star: number[]; furiten: boolean }
+
 /** 当前可做的操作 */
 export interface Options {
   discard?: number[];
   riichi?: number[];     // 可立直的打牌
+  tenpai?: Record<number, Tenpai>; // 打出后能听牌的牌种 -> 打出后的听牌
   ankan?: number[];      // 牌种
   kakan?: number[];      // 副露下标
   tsumo?: true;
@@ -132,7 +136,7 @@ export interface GameView {
   dora: number[];        // 已翻开的指示牌
   turn: number;
   players: PlayerView[];
-  furiten: boolean;
+  tenpai: Tenpai | null; // 自己的听牌；刚摸的牌不计入
   options: Options;
   lastDiscard: { seat: number } | null;
   result: HandResult | null;

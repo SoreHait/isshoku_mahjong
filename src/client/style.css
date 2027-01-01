@@ -114,15 +114,41 @@ input { width: 100%; min-width: 0; padding: 11px 14px; border-radius: 10px; bord
 .plate.d0 { bottom: calc(var(--tw) * 1.85); }
 
 .hand { position: absolute; bottom: calc(var(--tw) * .28); left: calc(50cqw - var(--tw) * 7.3); display: flex; font-size: var(--tw); }
-.hand button { border: 0; background: none; padding: 0; line-height: 0; margin-right: .035em; transition: transform .12s; position: relative; }
+.hand button { border: 0; background: none; padding: 0; line-height: 0; margin-right: .035em; touch-action: manipulation; }
+.hand button > .tile { transition: transform .12s; }
 .hand button[aria-disabled="true"] { cursor: default; }
-.hand button[aria-disabled="false"]:hover, .hand button[aria-disabled="false"]:focus-visible { transform: translateY(-.24em); }
+.hand button[aria-disabled="false"]:is(:focus-visible, .picked) > .tile { transform: translateY(-.24em); }
+@media (hover: hover) { .hand button[aria-disabled="false"]:hover > .tile { transform: translateY(-.24em); } }
 .hand .drawn { margin-left: .28em; }
-.hand .dim .tile { filter: brightness(.5); }
+.hand .dim > .tile { filter: brightness(.5); }
+.hand .furiten > .tile { position: relative; }
+.hand .furiten > .tile::after { content: ""; position: absolute; inset: 0; border-radius: inherit; background: #ff8fb4; mix-blend-mode: multiply; }
 .hand .in { animation: drawn .22s ease-out; }
 .hand .dealt { animation: dealt .3s ease-out backwards; animation-delay: calc(900ms + var(--i) * 45ms); }
 @keyframes drawn { from { transform: translateY(-.7em); opacity: 0; } }
 @keyframes dealt { from { transform: translateY(.9em) rotateX(70deg); opacity: 0; } }
+
+/* 听牌标签与悬浮窗。悬浮窗固定在画面正中、手牌上方：以 .hand 或 .status 定位，故手牌按钮自身不能有定位或位移 */
+.status {
+  position: absolute; bottom: calc(var(--tw) * .28); right: calc(50cqw + var(--tw) * 7.5); height: calc(var(--tw) * 4 / 3);
+  border: 0; background: none; padding: 0; font-size: var(--tw); display: flex; align-items: center; touch-action: manipulation;
+}
+.mark { font: 400 max(15px, calc(var(--tw) * .34))/1.5 var(--display); padding: 0 .5em; border-radius: 6px; white-space: nowrap; color: #fff; }
+.mark.gold { background: var(--gold); color: var(--ink); } .mark.green { background: #2c8a4b; } .mark.red { background: var(--red); }
+.mark.black { background: #000; box-shadow: 0 0 0 1px rgb(255 255 255 / .5); }
+.tip {
+  position: absolute; bottom: calc(100% + .3em); z-index: 4; display: none; width: max-content; gap: .16em; padding: .16em .2em .1em; border-radius: .16em;
+  left: calc(var(--tw) * 7.3); transform: translateX(-50%); line-height: 1.2;
+  background: rgb(0 0 0 / .94); pointer-events: none;
+}
+.status .tip { left: calc(100% + var(--tw) * 7.5); }
+.tip > .mark { align-self: center; }
+.tip > span { display: grid; align-content: start; justify-items: center; gap: calc(var(--tw) * .15); font: 600 max(13px, .3em)/1.2 var(--num); white-space: nowrap; }
+.tip .tile { font-size: calc(var(--tw) * .62); }
+.tip .none { opacity: .45; }
+.tip > span .mark { font-size: max(11px, calc(var(--tw) * .22)); margin-bottom: .2em; }
+:is(.hand button, .status):is(:focus-visible, .picked) .tip { display: flex; }
+@media (hover: hover) { :is(.hand button, .status):hover .tip { display: flex; } }
 
 .clock { position: absolute; right: 2.4cqw; bottom: calc(var(--tw) * .5); font: 600 clamp(24px, 3.4cqw, 48px)/1 var(--num); text-shadow: 0 2px 8px #000; }
 .clock.urgent { color: #ff7d6b; }

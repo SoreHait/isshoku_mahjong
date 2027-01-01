@@ -4,7 +4,7 @@ import {
   EAST, SOUTH, HAKU, FLOWER, HIDDEN, TILE_COUNT, countKinds, isRed, isYaochu, kindOf, sortTiles, type Suit,
 } from '../shared/tiles.ts';
 import type {
-  Action, Discard, FinalRow, GameEvent, GameView, HandResult, Meld, Options, RoomOptions, WinResult, WinView,
+  Action, Discard, FinalRow, GameEvent, GameView, HandResult, Meld, Options, RoomOptions, Tenpai, WinResult, WinView,
 } from '../shared/types.ts';
 import { evaluate, better, type WinCtx } from './yaku.ts';
 import { waits, starWaits } from './shape.ts';
@@ -209,10 +209,21 @@ export class Game {
     }
     o.discard = p.riichi ? [p.drawn!] : [...p.hand];
     if (!p.riichi) {
-      const riichi = this.riichiDiscards(seat);
+      this.addTenpai(p, o);
+      const riichi = this.riichiDiscards(seat, o.tenpai);
       if (riichi.length) o.riichi = riichi;
     }
     return o;
+  }
+
+  /** 附上各张打牌之后的听牌 */
+  private addTenpai(p: Player, o: Options): void {
+    const tenpai: Record<number, Tenpai> = {};
+    for (const t of new Map(o.discard!.map((x) => [kindOf(x), x])).values()) {
+      const r = this.tenpai(p, p.hand.filter((x) => x !== t), t);
+      if (r) tenpai[kindOf(t)] = r;
+    }
+    if (Object.keys(tenpai).length) o.tenpai = tenpai;
   }
 
   /** 立直后只允许不改变听牌的暗杠 */
@@ -232,18 +243,12 @@ export class Game {
     };
   }
 
-  private riichiDiscards(seat: number): number[] {
+  private riichiDiscards(seat: number, tenpai: Options['tenpai']): number[] {
     const p = this.players[seat];
     if (p.melds.some((m) => m.open) || this.points[seat] < 1000 || this.remaining < 3) return []; // 须保证自己还能再摸一张
-    const ok = new Map<number, boolean>();
     return p.hand.filter((t) => {
-      const k = kindOf(t);
-      if (!ok.has(k)) {
-        const w = waits(p.hand.filter((x) => x !== t), p.melds);
-        // 禁止振听立直
-        ok.set(k, w.length > 0 && !w.includes(k) && !p.discards.some((d) => w.includes(kindOf(d.tile))));
-      }
-      return ok.get(k);
+      const r = tenpai?.[kindOf(t)];
+      return r && r.waits.length > 0 && !r.furiten; // 禁止振听立直
     });
   }
 
@@ -299,13 +304,23 @@ export class Game {
     return best;
   }
 
-  private allWaits(p: Player): number[] {
-    return [...new Set([...waits(p.hand, p.melds), ...starWaits(p.hand, p.melds)])];
+  private allWaits(p: Player, hand = p.hand): number[] {
+    return [...new Set([...waits(hand, p.melds), ...starWaits(hand, p.melds)])];
   }
 
-  private isFuriten(p: Player): boolean {
+  /** hand 的听牌与振听；给出 cut 时为打出它之后的情形 */
+  private tenpai(p: Player, hand: number[], cut?: number): Tenpai | null {
+    const w = this.allWaits(p, hand);
+    if (!w.length) return null;
+    // 同巡振听在打牌时解除，故打出后只看牌河
+    const furiten = cut === undefined ? this.isFuriten(p, hand)
+      : [...p.discards.map((d) => d.tile), cut].some((t) => w.includes(kindOf(t)));
+    return { waits: waits(hand, p.melds), star: starWaits(hand, p.melds), furiten };
+  }
+
+  private isFuriten(p: Player, hand = p.hand): boolean {
     if (p.tempFuriten || p.riichiFuriten) return true;
-    const w = this.allWaits(p);
+    const w = this.allWaits(p, hand);
     return p.discards.some((d) => w.includes(kindOf(d.tile)));
   }
 
@@ -471,7 +486,9 @@ export class Game {
     this.breakTurn();
     this.phase = 'turn';
     this.pending.clear();
-    this.pending.set(seat, { discard: p.hand.filter((t) => kindOf(t) !== kind) }); // 禁止食替
+    const o: Options = { discard: p.hand.filter((t) => kindOf(t) !== kind) }; // 禁止食替
+    this.addTenpai(p, o);
+    this.pending.set(seat, o);
     this.emit({ t: 'pon', seat });
   }
 
@@ -676,7 +693,7 @@ export class Game {
         hasDrawn: p.drawn !== null,
         melds: [...p.melds], flowers: [...p.flowers], discards: p.discards.map((d) => ({ ...d })), riichi: p.riichi > 0,
       })),
-      furiten: my.drawn === null && this.isFuriten(my),
+      tenpai: this.tenpai(my, my.hand.filter((t) => t !== my.drawn)),
       options: this.pending.get(me) ?? {},
       lastDiscard: this.phase === 'claim' ? { seat: this.claimTile!.seat } : null,
       result: this.result, final: this.final,

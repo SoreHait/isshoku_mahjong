@@ -1,6 +1,6 @@
 // 对局中的 2D 界面：手牌、名牌、操作按钮、鸣牌文字、计时
-import { firstTile } from '../shared/tiles.ts';
-import type { Action, Clock, GameEvent, GameView, Options } from '../shared/types.ts';
+import { copies, firstTile, kindOf } from '../shared/tiles.ts';
+import type { Action, Clock, GameEvent, GameView, Options, Tenpai } from '../shared/types.ts';
 import { h, num, tileImg, tileName } from './dom.ts';
 import { finalResult, handResult } from './result.ts';
 import type { TableScene } from './scene.ts';
@@ -14,6 +14,7 @@ export class Hud {
   private readonly plates = h('div', { class: 'plates' });
   private readonly calls = h('div', { class: 'calls' });
   private readonly hand = h('div', { class: 'hand', role: 'group', 'aria-label': '手牌' });
+  private readonly status = h('button', { type: 'button', class: 'status', onclick: () => { if (this.touch) this.pick(this.status); } });
   private readonly actions = h('div', { class: 'actions' });
   private readonly clock = h('div', { class: 'clock' });
   private readonly sheet = h('div', { class: 'sheets' });
@@ -23,13 +24,18 @@ export class Hud {
   private view: GameView | null = null;
   private names: string[] = [];
   private riichiMode = false;
+  private touch = false; // 最近一次按下是否为触屏
   private deadline: { at: number; pool: number } | null = null;
 
   constructor(scene: TableScene, act: (a: Action) => void, close: () => void) {
     this.scene = scene;
     this.act = (a) => { this.setOptions({}, null); act(a); };
     this.close = close;
-    this.root.append(this.plates, this.calls, this.actions, this.clock, this.hand, this.sheet);
+    this.root.append(this.plates, this.calls, this.actions, this.clock, this.status, this.hand, this.sheet);
+    document.addEventListener('pointerdown', (e) => {
+      this.touch = e.pointerType === 'touch';
+      if (!(e.target as Element).closest('.hand button, .status')) this.pick(null);
+    });
     setInterval(() => this.tickClock(), 100);
   }
 
@@ -71,7 +77,6 @@ export class Hud {
       const dir = (seat - v.me + 4) % 4;
       const tags = [
         seat === v.wareme && h('i', { class: 'red' }, '割目'), p.riichi && h('i', { class: 'gold' }, '立直'),
-        seat === v.me && v.furiten && h('i', { class: 'red' }, '振听'),
       ];
       return h('div', { class: `plate d${dir}${seat === v.turn && !v.result ? ' active' : ''}` },
         h('b', { class: seat === v.dealer ? 'dealer' : '' }, '东南西'[(seat - v.dealer + 3) % 3]),
@@ -80,19 +85,62 @@ export class Hud {
     }));
   }
 
+  /** 触屏没有悬停：点一次牌或标签相当于悬停 */
+  private pick(el: Element | null): void {
+    this.root.querySelector('.picked')?.classList.remove('picked');
+    el?.classList.add('picked');
+  }
+
+  /** 听牌悬浮窗：每种听牌与未现出的张数，并标出可成八星阵的牌 */
+  private waitsTip({ waits, star }: Tenpai, furiten: boolean): HTMLElement {
+    const v = this.view!;
+    // 被鸣走的牌同时在牌河与副露中，按编号去重
+    const seen = [...new Set([
+      ...v.dora, ...v.players[v.me].hand,
+      ...v.players.flatMap((p) => [...p.discards.map((d) => d.tile), ...p.melds.flatMap((m) => m.tiles)]),
+    ])].map(kindOf);
+    return h('span', { class: 'tip' }, furiten && h('i', { class: 'mark red' }, '振听'), ...[...new Set([...waits, ...star])].sort((a, b) => a - b).map((k) => {
+      const left = copies(k) - seen.filter((x) => x === k).length;
+      return h('span', { class: left ? '' : 'none' }, tileImg(firstTile(k) + 3, v.suit), `${left} 张`,
+        star.includes(k) && h('i', { class: 'mark black' }, '八星阵'));
+    }));
+  }
+
+  private drawStatus(o: Options): void {
+    const v = this.view!;
+    const me = v.players[v.me];
+    const cutting = me.hand.length % 3 === 2 && !me.riichi;
+    if (cutting && !o.discard) return; // 摸牌动画中、等待服务器时保持原标签
+    const cuts = Object.entries(o.tenpai ?? {});
+    const can = cutting && cuts.some(([, x]) => x.waits.length);
+    // 待打牌而只有八星阵可等时，取不拆掉它的打法
+    const t = can ? null : cutting ? cuts.find(([k, x]) => !x.star.includes(+k))?.[1] : v.tenpai;
+    const starOnly = !!t && !t.waits.length;
+    const [text, cls] = can ? ['可听', 'gold'] : !t ? ['', ''] : starOnly ? ['八星阵', 'black'] : t.furiten ? ['振听', 'red'] : ['听牌', 'green'];
+    this.status.hidden = !text;
+    this.status.disabled = !t;
+    if (!t) this.status.classList.remove('picked');
+    this.status.replaceChildren(h('i', { class: `mark ${cls}` }, text), ...(t ? [this.waitsTip(t, starOnly && t.furiten)] : []));
+  }
+
   private drawHand(o: Options, drew = false, dealt = false): void {
+    this.drawStatus(o);
     const v = this.view!;
     const me = v.players[v.me];
     const allowed = this.riichiMode ? o.riichi! : o.discard;
     this.hand.replaceChildren(...me.hand.map((t, i) => {
       const last = me.hasDrawn && i === me.hand.length - 1;
       const can = !!allowed?.includes(t);
+      const tenpai = o.tenpai?.[kindOf(t)];
       const b = h('button', {
         type: 'button', 'aria-label': `打 ${tileName(t, v.suit)}`, 'aria-disabled': String(!can), 'data-tile': t,
-        class: `${last ? 'drawn' : ''} ${last && drew ? 'in' : ''} ${dealt ? 'dealt' : ''} ${allowed && !can ? 'dim' : ''}`,
+        class: `${last ? 'drawn' : ''} ${last && drew ? 'in' : ''} ${dealt ? 'dealt' : ''} ${allowed && !can ? (tenpai?.waits.length ? 'furiten' : 'dim') : ''}`,
         style: `--i:${i}`,
-        onclick: () => { if (can) this.act({ t: this.riichiMode ? 'riichi' : 'discard', tile: t }); },
-      }, tileImg(t, v.suit));
+        onclick: () => {
+          if (this.touch && !b.classList.contains('picked')) { this.pick(b); return; }
+          if (can) this.act({ t: this.riichiMode ? 'riichi' : 'discard', tile: t });
+        },
+      }, tileImg(t, v.suit), tenpai && this.waitsTip(tenpai, tenpai.furiten));
       return b;
     }));
   }

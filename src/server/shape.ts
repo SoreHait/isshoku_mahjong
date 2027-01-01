@@ -1,5 +1,5 @@
 // 牌形分析：拆面子、听牌
-import { KINDS, M1, M9, S1, S9, EAST, CHUN, HATSU, copies, countKinds, isSuit } from '../shared/tiles.ts';
+import { KINDS, M1, M9, S1, S9, EAST, CHUN, HATSU, FLOWER, copies, countKinds, isSuit } from '../shared/tiles.ts';
 import type { Meld } from '../shared/types.ts';
 
 export interface Group { type: 'run' | 'tri'; kind: number }
@@ -59,9 +59,10 @@ export function ownCounts(closed: readonly number[], melds: readonly Meld[]): nu
   return countKinds([...closed, ...melds.flatMap((m) => m.tiles)]);
 }
 
-/** 一般听牌形状的听牌。自己已用尽的牌不算听。 */
+/** 一般听牌形状的听牌。自己已用尽的牌不算听；花尚未拔出时牌数不足，不成听牌。 */
 export function waits(closed: readonly number[], melds: readonly Meld[]): number[] {
   const c = countKinds(closed);
+  if (c[FLOWER]) return [];
   const own = ownCounts(closed, melds);
   const result: number[] = [];
   for (let k = 0; k < KINDS; k++) {
@@ -73,11 +74,13 @@ export function waits(closed: readonly number[], melds: readonly Meld[]): number
   return result;
 }
 
-/** 八星阵：已持有 7 张相同牌时，第 8 张可直接和牌（牌数在此判断，来源由役种判定检查） */
+/** 八星阵：已持有 7 张相同牌时，第 8 张可直接和牌。须 7 张来自自己，故鸣过两次的不成立；鸣过一次的只能自摸，由役种判定检查 */
 export function starWaits(closed: readonly number[], melds: readonly Meld[]): number[] {
   const own = ownCounts(closed, melds);
   const result: number[] = [];
-  for (let k = S1; k <= S9; k++) if (own[k] === 7) result.push(k);
+  for (let k = S1; k <= S9; k++) {
+    if (own[k] === 7 && melds.filter((m) => m.kind === k && m.from !== null).length <= 1) result.push(k);
+  }
   return result;
 }
 

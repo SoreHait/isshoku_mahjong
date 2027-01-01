@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { Game, type Deal } from '../src/server/game.ts';
 import { kindOf, TILE_COUNT } from '../src/shared/tiles.ts';
 import type { RoomOptions } from '../src/shared/types.ts';
-import { OPTS, kinds, rig } from './helpers.ts';
+import { starWaits } from '../src/server/shape.ts';
+import { Deck, OPTS, kinds, rig } from './helpers.ts';
 
 const JUNK1 = '19m 1357s ESWNPFC'; // 散牌
 const JUNK2 = '19m 1368s WWNPFCC'; // 不含东、南的散牌
@@ -275,4 +276,80 @@ test('最后一张打牌可以碰、不能杠，碰后打出的牌被荣和仍�
   g.act(0, { t: 'pass' }); // 座位 0 国士也听发
   g.act(2, { t: 'ron' });
   assert.ok(yaku(g).includes('河底捞鱼'));
+});
+
+test('听牌提示：打出各牌后的听牌、当前听牌与振听', () => {
+  const [s5, s6, s8, s9, e] = ['5s', '6s', '8s', '9s', 'E'].map((x) => kinds(x)[0]);
+  const a = game(rig({ hands: ['234s 234s 678s 99m E 6s', JUNK1, '1111s 3333s SSS 99s'], draws: '7s' })).g;
+  assert.equal(a.view(0).tenpai, null, '摸牌前未听牌');
+  assert.deepEqual(opt(a, 0).tenpai, {
+    [s8]: { waits: [e], star: [], furiten: false }, // 223344 6677 99 单骑东的七对子
+    [e]: { waits: [s5, s8], star: [], furiten: false },
+  });
+  assert.equal(opt(a, 1).tenpai, undefined);
+  cut(a, 0, 'E');
+  assert.deepEqual(a.view(0).tenpai, { waits: [s5, s8], star: [], furiten: false });
+  assert.equal(a.view(1).tenpai, null);
+
+  const { g } = game(rig({ hands: ['234s 234s EEE 99m 67s', JUNK1, '1111s 3333s SSS 99s'], draws: '5s 1m 1s 9s' }));
+  assert.deepEqual(g.view(0).tenpai, { waits: [s5, s8], star: [], furiten: false }, '刚摸的牌不计入');
+  assert.deepEqual(opt(g, 0).tenpai![s5], { waits: [s5, s8], star: [], furiten: true }, '打出的正是所听的牌');
+  cut(g, 0, '5s'); passAll(g);
+  assert.deepEqual(g.view(0).tenpai, { waits: [s5, s8], star: [], furiten: true });
+  cut(g, 1, '1m'); passAll(g); cut(g, 2, '1s'); passAll(g);
+  // 打 9s 振听，打 6s 改听 8s 不振听：都算能听，但只有后者可立直
+  assert.deepEqual(opt(g, 0).tenpai, {
+    [s6]: { waits: [s8], star: [], furiten: false }, [s9]: { waits: [s5, s8], star: [], furiten: true },
+  });
+  assert.deepEqual(opt(g, 0).riichi!.map(kindOf), [s6]);
+});
+
+test('听牌提示：同巡振听在自己打牌后解除', () => {
+  const { g } = game(rig({ hands: [JUNK1, '234s 234s EEE 99m 67s', '1111s 3333s SSS 99s'], draws: '5s 1m 1s P' }));
+  cut(g, 0, '5s'); passAll(g);
+  assert.equal(g.view(1).tenpai?.furiten, true);
+  assert.equal(opt(g, 1).tenpai![kinds('1m')[0]].furiten, false);
+  cut(g, 1, '1m');
+  assert.equal(g.view(1).tenpai?.furiten, false);
+});
+
+test('听牌提示：碰后按可打的牌计算；花未拔出时不提示', () => {
+  const a = game(rig({ hands: ['5s 19m E S W N P F C 9s 9s 1s', '55s 234s 678s 99m 67s F', JUNK2.replace('8', '4')], draws: '1s' })).g;
+  cut(a, 0, '5s');
+  a.act(1, { t: 'pon', tiles: opt(a, 1).pon![0] });
+  assert.deepEqual(opt(a, 1).tenpai![kinds('F')[0]], { waits: kinds('58s'), star: [], furiten: false });
+  const b = game(rig({ hands: [JUNK1, 'HHH 234s 678s SSS 9s', '1111s 3333s 5555s 7s'], draws: '1s' })).g;
+  assert.equal(b.view(1).tenpai, null);
+});
+
+test('八星阵提示：只听第 8 张、与一般听牌并存、鸣过两次不成立', () => {
+  const [s5] = kinds('5s');
+  const { g } = game(rig({ hands: ['5555555s 19m ESWN', JUNK2, '1111s 3333s SS 999s'], draws: 'P' }));
+  assert.deepEqual(g.view(0).tenpai, { waits: [], star: [s5], furiten: false });
+  assert.equal(opt(g, 0).tenpai![s5], undefined, '打掉 5s 就没有八星阵了');
+  assert.deepEqual(opt(g, 0).tenpai![kinds('P')[0]], { waits: [], star: [s5], furiten: false });
+  cut(g, 0, 'P');
+  assert.deepEqual(g.view(0).tenpai, { waits: [], star: [s5], furiten: false });
+
+  const b = game(rig({ hands: ['5555555s 46s 78s 99m', JUNK2, '1111s 3333s SS 999s'], draws: 'E' })).g;
+  const t = opt(b, 0).tenpai![kinds('E')[0]];
+  assert.ok(t.waits.length > 0 && !t.furiten);
+  assert.deepEqual(t.star, [s5]);
+
+  const d = new Deck();
+  const pons = [d.meld('555s', true, 1), d.meld('555s', true, 2)];
+  assert.deepEqual(starWaits(d.tiles('5s 19m ESWN'), pons), []);
+});
+
+test('摸到 8 张相同牌后打出一张：振听，不可立直', () => {
+  const { g } = game(rig({ hands: ['5555555s 46s 78s 99m', JUNK2, '1111s 3333s SS 999s'], draws: '5s' }));
+  const five = kinds('5s')[0];
+  assert.equal(opt(g, 0).tenpai![five].furiten, true);
+  assert.ok(opt(g, 0).riichi!.length > 0 && !opt(g, 0).riichi!.some((t) => kindOf(t) === five));
+});
+
+test('起手的花未拔出时，不能以余牌荣和', () => {
+  const { g } = game(rig({ hands: ['9s 19m ESWN PFC 123s', 'HHH 234s 678s SSS 9s', '1111s 3333s 5555s 7s'], draws: '1s' }));
+  cut(g, 0, '9s');
+  assert.equal(opt(g, 1).ron, undefined);
 });
