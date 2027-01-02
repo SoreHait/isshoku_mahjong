@@ -135,7 +135,7 @@ export class Hud {
       const tenpai = o.tenpai?.[kindOf(t)];
       const b = h('button', {
         type: 'button', 'aria-label': `打 ${tileName(t, v.suit)}`, 'aria-disabled': String(!can), 'data-tile': t,
-        class: `${last ? 'drawn' : ''} ${last && drew ? 'in' : ''} ${dealt ? 'dealt' : ''} ${allowed && !can ? (tenpai?.waits.length ? 'furiten' : 'dim') : ''}`,
+        class: `${last ? 'drawn' : ''} ${last && drew ? 'in' : ''} ${dealt ? 'dealt' : ''} ${allowed && !can && !me.riichi ? (tenpai?.waits.length ? 'furiten' : 'dim') : ''}`,
         style: `--i:${i}`,
         onclick: () => {
           if (this.touch && !b.classList.contains('picked')) { this.pick(b); return; }
@@ -175,6 +175,7 @@ export class Hud {
       ...(o.kakan ?? []).map((meld) => ({ tile: firstTile(v.players[v.me].melds[meld].kind) + 3, action: { t: 'kakan', meld } as Action })),
     ];
     if (kans.length) add('杠', 'kan', pickOr(kans, (k) => [k.tile], (k) => this.act(k.action)));
+    if (kans.length && o.discard && v.players[v.me].riichi) add('摸切', 'skip', () => this.act({ t: 'discard', tile: o.discard![0] }));
     if (o.daiminkan) add('杠', 'kan', () => this.act({ t: 'daiminkan' }));
     if (o.pon) add('碰', 'pon', pickOr(o.pon, (p) => p, (tiles) => this.act({ t: 'pon', tiles })));
     if (o.kyuushu) add('九种九牌', 'skip', () => this.act({ t: 'kyuushu' }));
