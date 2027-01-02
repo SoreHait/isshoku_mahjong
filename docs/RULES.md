@@ -1,6 +1,6 @@
 # 规则实现说明
 
-以 [original_rule.txt](original_rule.txt) 与后续确认为准。本文记录网页版的改动、已确认的解释与细节。
+以 [original_rules.md](original_rules.md) 与后续确认为准。本文记录网页版的改动、已确认的解释与细节。
 
 ## 一、与线下规则的差异
 
