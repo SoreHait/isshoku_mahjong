@@ -1,6 +1,6 @@
 # 一色三麻
 
-三人一色麻将网页版。规则见 [docs/RULES.md](docs/RULES.md)，线下原始规则见 [docs/original_rule.txt](docs/original_rule.txt)。
+三人一色麻将网页版。规则见 [docs/RULES.md](docs/RULES.md)，线下原始规则见 [docs/original_rules.md](docs/original_rules.md)。
 
 ## 运行
 
