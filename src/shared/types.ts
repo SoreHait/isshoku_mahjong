@@ -126,7 +126,7 @@ export interface GameView {
   round: number;         // 0..5 = 东一..南三
   dealer: number;
   honba: number;
-  sticks: number;
+  deposit: number;       // 往局留下的供托，不含本局各家面前的立直棒
   dice: [number, number];
   breakPos: number;      // 开门所在方位（0..3，3 为空座）
   wareme: number | null;

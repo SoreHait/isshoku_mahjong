@@ -456,3 +456,13 @@ test('听 0 张也是听牌', () => {
   const e = game(rig({ hands: ['EEEE 234s 567s 789s', '19m 113s SSNPFFCC', '1111s 3333s SS 999s'], draws: 'N' })).g;
   assert.ok(opt(e, 0).riichi?.some((t) => kindOf(t) === kinds('N')[0]));
 });
+
+test('供托位只计往局留下的立直棒，本局的到下一局才计入', () => {
+  const { g } = game(rig({ hands: ['234s 234s 678s 99m E 6s', JUNK1, '1111s 3333s SSS 99s'], draws: '7s 1m' }));
+  cut(g, 0, 'E', 'riichi'); passAll(g);
+  assert.deepEqual([g.sticks, g.view(1).deposit], [1, 0]);
+  (g as any).exhaust();
+  assert.equal(g.view(1).deposit, 0);
+  for (const s of [0, 1, 2]) g.act(s, { t: 'next' });
+  assert.deepEqual([g.view(1).deposit, g.view(1).players[0].riichi], [1, false]);
+});

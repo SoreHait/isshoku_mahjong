@@ -78,10 +78,9 @@ export class Hud {
     this.plates.replaceChildren(...v.players.map((p, seat) => {
       const dir = (seat - v.me + 4) % 4;
       const tags = [
-        seat === v.wareme && h('i', { class: 'red' }, '割目'), p.riichi && h('i', { class: 'gold' }, '立直'),
+        seat === 0 && h('i', { class: 'gold' }, '起家'), seat === v.wareme && h('i', { class: 'red' }, '割目'),
       ];
       return h('div', { class: `plate d${dir}${seat === v.turn && !v.result ? ' active' : ''}` },
-        h('b', { class: seat === v.dealer ? 'dealer' : '' }, '东南西'[(seat - v.dealer + 3) % 3]),
         h('span', { class: 'who' }, this.names[seat] ?? ''),
         h('span', { class: 'chips' }, `chip ${num(p.chips)}`), ...tags);
     }));

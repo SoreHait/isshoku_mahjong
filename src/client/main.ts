@@ -63,7 +63,7 @@ async function play(): Promise<void> {
   while (queue.length) {
     const { ev, view } = queue.shift()!;
     if (gameEl.hidden) {
-      await Promise.all([document.fonts.load('40px "Smiley Sans"', '东南西一二三局余本场供托+x0123456789'), document.fonts.load('600 40px "Barlow Condensed"')]);
+      await Promise.all([document.fonts.load('40px "Smiley Sans"', '东南西一二三局本场+x0123456789'), document.fonts.load('600 40px "Barlow Condensed"')]);
       showTable(true);
     }
     setSuit(view.suit);

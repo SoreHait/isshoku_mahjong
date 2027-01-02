@@ -54,6 +54,7 @@ export class Game {
   round = 0;
   honba = 0;
   sticks = 0;
+  private deposit = 0;     // 开局时留在场上的供托；本局新出的立直棒不计入
   final: FinalRow[] | null = null;
   result: HandResult | null = null;
 
@@ -124,6 +125,7 @@ export class Game {
       this.doraCount = 2;
       this.wareme = this.breakPos === 3 ? this.dealer : this.breakPos;
     }
+    this.deposit = this.sticks;
     this.result = null;
     this.settlement = null;
     this.claimTile = null;
@@ -688,7 +690,7 @@ export class Game {
   view(me: number): GameView {
     const my = this.players[me];
     return {
-      me, suit: this.suit, round: this.round, dealer: this.dealer, honba: this.honba, sticks: this.sticks,
+      me, suit: this.suit, round: this.round, dealer: this.dealer, honba: this.honba, deposit: this.deposit,
       dice: this.dice, breakPos: this.breakPos, wareme: this.wareme,
       drawn: this.live, rinshan: this.rinshan, remaining: this.remaining, dora: this.doraIndicators(),
       turn: this.turn,

@@ -4,6 +4,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { HIDDEN, TILE_COUNT, isRed, type Suit } from '../shared/tiles.ts';
 import type { GameEvent, GameView, Meld } from '../shared/types.ts';
 import { allFaces, faceName } from './art.ts';
+import { signed } from './dom.ts';
 
 const W = 1, H = 1.36, D = 0.74;  // 牌的宽、高、厚
 const STEP = 1.03;
@@ -12,6 +13,7 @@ const RIVER_Z = 3.9, WALL_Z = 8.4, ROW_Z = 10.6;
 const RIVER_ROWS = 3;
 const ROW_RIGHT = ROW_Z + H / 2;       // 每家的右端占用桌角：花在最右，其左为副露
 const LABEL_Z = ROW_Z - H / 2 - 0.36;  // +N、×N 标注，位于牌的上方（靠桌心一侧）
+const INFO_Z = 5.2;                    // 供托，位于空座的牌河区中央
 const HALF = 11.45;                    // 桌面内容的半宽
 const CLOTH = 200;                     // 桌布边长
 const SHEAR = 0.25;                    // 正交俯视下，高度在画面上的偏移，用来看出牌的厚度与层数
@@ -124,6 +126,7 @@ export class TableScene {
   private labels = new THREE.Group();
   private labelMats = new Map<string, THREE.MeshBasicMaterial>();
   private sticks: THREE.Mesh[] = [];
+  private deposit = new THREE.Group(); // 供托的千点棒
   private marker: THREE.Mesh<THREE.ShapeGeometry, THREE.MeshBasicMaterial>; // 最后一张打出的牌的描边
   private waremeStrip: THREE.Mesh;
   private suit: Suit = 's';
@@ -177,6 +180,14 @@ export class TableScene {
       this.sticks.push(stick);
       this.scene.add(stick);
     }
+    const dot = new THREE.Mesh(new THREE.CircleGeometry(0.085, 24), dotMat);
+    dot.rotation.x = -Math.PI / 2;
+    dot.position.y = 0.085;
+    this.deposit.add(new THREE.Mesh(new RoundedBoxGeometry(1.5, 0.16, 0.28, 2, 0.06), stickMat), dot);
+    this.deposit.children[0].castShadow = true;
+    this.deposit.rotation.y = Math.PI * 0.36;
+    this.deposit.visible = false;
+    this.scene.add(this.deposit);
 
     const frame = new THREE.Shape([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => new THREE.Vector2(x * (W / 2 + 0.03), y * (H / 2 + 0.03))));
     frame.holes.push(new THREE.Path([[-1, -1], [-1, 1], [1, 1], [1, -1]].map(([x, y]) => new THREE.Vector2(x * (W / 2 - 0.07), y * (H / 2 - 0.07)))));
@@ -253,13 +264,18 @@ export class TableScene {
 
   private dir(pos: number): number { return (pos - this.view!.me + 4) % 4; }
 
-  /** 牌山中第 index 张（按摸牌顺序）的位置 */
-  private wallPose(v: GameView, index: number, faceUp = false): Pose {
+  /** 牌山中第 index 张（按摸牌顺序）所在的方位与栋 */
+  private wallSlot(v: GameView, index: number): { dir: number; x: number } {
     // 从开门方位的右端数 dice 栋之后开始摸，向左（顺时针）前进
     const n = v.dice[0] + v.dice[1] + Math.floor(index / 2);
     const side = Math.floor(n / STACKS), r = n % STACKS;
     const pos = (v.breakPos - side + 8) % 4;
-    return pose(this.dir(pos), ((STACKS - 1) / 2 - r) * STEP, index % 2 ? D / 2 : D * 1.5 + 0.01, WALL_Z, faceUp ? FACE_UP : FACE_DOWN);
+    return { dir: this.dir(pos), x: ((STACKS - 1) / 2 - r) * STEP };
+  }
+
+  private wallPose(v: GameView, index: number, faceUp = false): Pose {
+    const { dir, x } = this.wallSlot(v, index);
+    return pose(dir, x, index % 2 ? D / 2 : D * 1.5 + 0.01, WALL_Z, faceUp ? FACE_UP : FACE_DOWN);
   }
 
   update(v: GameView, ev: GameEvent): void {
@@ -331,7 +347,7 @@ export class TableScene {
         items.set(`t${t}`, { pose: pose(d, right - STEP / 2, D / 2 + i * 0.004, ROW_Z, FACE_UP), face: t, from: fromHand, lift: 1.5 });
       });
       if (p.flowers.length) {
-        if (p.flowers.length > 1) this.label(`x${p.flowers.length}`, d, right - STEP / 2);
+        if (p.flowers.length > 1) this.label(`x${p.flowers.length}`, pose(d, right - STEP / 2, D, LABEL_Z, UPRIGHT).pos);
         right -= STEP + GAP;
       }
       for (const m of melds) {
@@ -342,12 +358,22 @@ export class TableScene {
             face: t.tile, from: fromHand, lift: 1.2,
           });
         }
-        if (m.extra) this.label(`+${m.extra}`, d, right + m.labelX);
+        if (m.extra) this.label(`+${m.extra}`, pose(d, right + m.labelX, D, LABEL_Z, UPRIGHT).pos);
         right -= GAP;
       }
       this.sticks[d].visible = p.riichi;
     });
     for (let d = 0; d < 4; d++) if (d === this.dir(3)) this.sticks[d].visible = false;
+    // 供托：斜放的千点棒与 xN，在空座的牌河区内始终正对自己
+    this.deposit.visible = v.deposit > 0;
+    if (v.deposit) {
+      const { pos } = pose(this.dir(3), 0, 0, INFO_Z, UPRIGHT);
+      this.deposit.position.copy(pos).add(new THREE.Vector3(-0.5, 0.09, 0));
+      this.label(`x${v.deposit}`, pos.add(new THREE.Vector3(0.45, 0, 0)), 1.2);
+    }
+    // 余牌数：在牌山的缺口处，紧跟下一张要摸的牌
+    const next = this.wallSlot(v, v.drawn);
+    this.label(String(v.remaining), pose(next.dir, next.x + 1.3 * STEP, D, WALL_Z, UPRIGHT).pos, 1.2, '#f8f4e8');
 
     this.apply(items);
     this.placeMarker(v);
@@ -361,7 +387,7 @@ export class TableScene {
   }
 
   /** 文字始终正对玩家自己 */
-  private label(text: string, dir: number, x: number): void {
+  private label(text: string, pos: THREE.Vector3, size = 1, color = '#ffcf4a'): void {
     let mat = this.labelMats.get(text);
     if (!mat) {
       const c = document.createElement('canvas');
@@ -374,15 +400,15 @@ export class TableScene {
       g.lineWidth = 20;
       g.strokeStyle = 'rgba(10,20,18,.85)';
       g.strokeText(text, 96, 68);
-      g.fillStyle = '#ffcf4a';
+      g.fillStyle = color;
       g.fillText(text, 96, 68);
       const map = new THREE.CanvasTexture(c);
       map.colorSpace = THREE.SRGBColorSpace;
       mat = new THREE.MeshBasicMaterial({ map, transparent: true, depthTest: false });
       this.labelMats.set(text, mat);
     }
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.8), mat);
-    mesh.position.copy(pose(dir, x, D, LABEL_Z, UPRIGHT).pos);
+    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.2 * size, 0.8 * size), mat);
+    mesh.position.copy(pos);
     mesh.quaternion.copy(FACE_UP);
     mesh.renderOrder = 1;
     this.labels.add(mesh);
@@ -448,7 +474,7 @@ export class TableScene {
     this.live.clear();
     this.labels.clear();
     this.marker.visible = this.waremeStrip.visible = false;
-    for (const s of this.sticks) s.visible = false;
+    for (const s of [...this.sticks, this.deposit]) s.visible = false;
   }
 
   private tick(now: number): void {
@@ -470,7 +496,7 @@ export class TableScene {
     this.renderer.render(this.scene, this.camera);
   }
 
-  /** 中央面板：场次、余牌、各家自风与点数 */
+  /** 中央面板：场次、本场，各家自风、点数与相对自己的点差 */
   private drawPanel(v: GameView): void {
     const g = this.panel.getContext('2d')!;
     const c = THEMES[this.suit];
@@ -483,36 +509,44 @@ export class TableScene {
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     v.players.forEach((p, seat) => {
+      const dir = this.dir(seat);
       const active = seat === v.turn && !v.result && !v.final;
       g.setTransform(1, 0, 0, 1, 512, 512);
-      g.rotate(-this.dir(seat) * Math.PI / 2);
-      if (active) {
+      g.rotate(-dir * Math.PI / 2);
+      if (active || p.riichi) {
+        const rgb = active ? '255,207,74' : '216,56,58';
         const grad = g.createLinearGradient(0, 512, 0, 300);
-        grad.addColorStop(0, 'rgba(255,207,74,.75)');
-        grad.addColorStop(1, 'rgba(255,207,74,0)');
+        grad.addColorStop(0, `rgba(${rgb},.75)`);
+        grad.addColorStop(1, `rgba(${rgb},0)`);
         g.fillStyle = grad;
         g.beginPath(); g.moveTo(-512, 512); g.lineTo(512, 512); g.lineTo(300, 300); g.lineTo(-300, 300); g.fill();
       }
+      // 对家的文字转正，便于自己阅读；自风仍在其视角的左边
+      const k = dir === 2 ? -1 : 1;
+      if (k < 0) g.rotate(Math.PI);
       const wind = '东南西'[(seat - v.dealer + 3) % 3];
       g.fillStyle = seat === v.dealer ? '#ff6b57' : '#f8f4e8';
       g.font = '104px "Smiley Sans"';
-      g.fillText(wind, -330, 402);
+      g.fillText(wind, k * -330, k * 418);
       g.fillStyle = '#f8f4e8';
       g.font = '600 128px "Barlow Condensed"';
-      g.fillText(String(p.points), 20, 408);
+      g.fillText(String(p.points), k * 20, k * 424);
+      if (dir !== 0) {
+        const diff = p.points - v.players[v.me].points;
+        g.fillStyle = diff > 0 ? '#ff7d6b' : diff < 0 ? '#6fdc8c' : 'rgba(248,244,232,.7)';
+        g.font = '600 92px "Barlow Condensed"';
+        g.fillText(signed(diff).replaceAll(',', ''), k * 20, k * 314);
+      }
     });
     g.setTransform(1, 0, 0, 1, 512, 512);
     g.fillStyle = 'rgba(255,255,255,.07)';
     g.beginPath(); g.roundRect(-250, -250, 500, 500, 40); g.fill();
     g.fillStyle = '#ffcf4a';
     g.font = '150px "Smiley Sans"';
-    g.fillText(`${v.round < 3 ? '东' : '南'}${'一二三'[v.round % 3]}局`, 0, -78);
+    g.fillText(`${v.round < 3 ? '东' : '南'}${'一二三'[v.round % 3]}局`, 0, -50);
     g.fillStyle = '#f8f4e8';
     g.font = '600 92px "Barlow Condensed", "Smiley Sans"';
-    g.fillText(`余 ${v.remaining}`, 0, 62);
-    g.font = '600 74px "Barlow Condensed", "Smiley Sans"';
-    g.fillStyle = 'rgba(248,244,232,.85)';
-    g.fillText(`${v.honba} 本场  ·  供托 ${v.sticks}`, 0, 162);
+    g.fillText(`${v.honba} 本场`, 0, 90);
     g.restore();
     this.panelTex.needsUpdate = true;
   }
