@@ -74,7 +74,8 @@ export function connect(onMessage: (m: ServerMsg) => void, onStatus: (online: bo
   };
   ws.onmessage = (e) => {
     const m: ServerMsg = JSON.parse(e.data);
-    if (m.t !== 'pong') { onMessage(m); return; }
+    onMessage(m);
+    if (m.t !== 'pong') return;
     const probe = probes.find((p) => p.at === m.at);
     if (probe) probe.rtt = performance.now() - m.at;
   };

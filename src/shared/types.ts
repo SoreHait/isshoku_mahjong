@@ -168,4 +168,4 @@ export type ServerMsg =
   | { t: 'room'; room: RoomView }
   | { t: 'frames'; frames: Frame[]; names: string[]; online: boolean[]; scores: number[]; decision: number; clock: Clock | null }
   | { t: 'error'; message: string }
-  | { t: 'pong'; at: number };
+  | { t: 'pong'; at: number; online: number }; // online 为全站在线人数

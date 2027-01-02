@@ -16,6 +16,7 @@ function hero(suit: RoomOptions['suit']): HTMLElement {
 }
 
 const body = h('div', { class: 'body' });
+const online = h('p', { class: 'online' });
 let heroSuit: RoomOptions['suit'] = 'alt';
 let heroEl = hero(heroSuit);
 // AGPL：须向网站使用者提供源码，修改后架站请换成自己的仓库地址
@@ -28,6 +29,10 @@ function setHero(suit: RoomOptions['suit']): void {
   const next = hero(suit);
   heroEl.replaceWith(next);
   heroEl = next;
+}
+
+export function showOnline(n: number): void {
+  online.textContent = `在线 ${n} 人`;
 }
 
 export function showLobby(): void {
@@ -46,6 +51,7 @@ export function showLobby(): void {
       h('form', { class: 'field join', onsubmit: (e: Event) => { e.preventDefault(); send({ t: 'join', code: code.value }); } },
         h('label', { for: 'code' }, '房间码'), h('div', { class: 'row' }, code, h('button', { type: 'submit' }, '加入房间'))),
     ),
+    online,
   );
 }
 

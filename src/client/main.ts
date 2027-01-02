@@ -6,7 +6,7 @@ import type { Suit } from '../shared/tiles.ts';
 import { frameMs } from '../shared/timing.ts';
 import type { Clock, Frame, RoomView, ServerMsg } from '../shared/types.ts';
 import { Hud } from './hud.ts';
-import { showLobby, showRoom } from './lobby.ts';
+import { showLobby, showOnline, showRoom } from './lobby.ts';
 import { connect, send, watchQuality } from './net.ts';
 import { TableScene } from './scene.ts';
 
@@ -91,6 +91,7 @@ function onMessage(m: ServerMsg): void {
       render();
       break;
     case 'error': toast(m.message); break;
+    case 'pong': showOnline(m.online); break;
     case 'frames':
       hud.setPlayers(m.names, m.online, m.scores);
       decision = { id: m.decision, clock: m.clock };

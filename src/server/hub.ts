@@ -10,6 +10,9 @@ const PING_MS = 20000;
 const clients = new Map<string, Client>();
 const rooms = new Map<string, Room>();
 
+/** 在线人数：同一浏览器只算一人 */
+const onlineCount = () => [...clients.values()].filter((c) => c.send).length;
+
 function newCode(): string {
   for (;;) {
     const code = String(randomInt(10000, 100000));
@@ -57,7 +60,7 @@ function onConnection(ws: WebSocket & { alive?: boolean }): void {
     let m: ClientMsg;
     try { m = JSON.parse(String(raw)); } catch { return; }
     if (!m || typeof m !== 'object') return;
-    if (m.t === 'ping') { send({ t: 'pong', at: m.at }); return; }
+    if (m.t === 'ping') { send({ t: 'pong', at: m.at, online: onlineCount() }); return; }
     if (m.t === 'hello') {
       if (typeof m.uid !== 'string' || m.uid.length < 16) return;
       const name = String(m.name).trim().slice(0, 12) || '无名雀士';
